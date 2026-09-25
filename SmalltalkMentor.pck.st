@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8158] on 10 September 2026 at 2:02:28 pm'!
-'Description Re-run the heuristics when a method changes, add tree shortcuts and pause highlighting while editing'!
-!provides: 'SmalltalkMentor' 1 64!
+'From Cuis7.9 [latest update: #8184] on 25 September 2026 at 1:47:38 pm'!
+'Description Flag a class named with Abstract, Implementation or Impl'!
+!provides: 'SmalltalkMentor' 1 65!
 !requires: 'JSON' 1 29 nil!
 !requires: 'OSProcess' 1 36 nil!
 SystemOrganization addCategory: #SmalltalkMentor!
@@ -184,6 +184,16 @@ SmalltalkClassHeuristic subclass: #NoEmptyMethodCategoriesHeuristic
 	category: 'SmalltalkMentor'!
 !classDefinition: 'NoEmptyMethodCategoriesHeuristic class' category: #SmalltalkMentor!
 NoEmptyMethodCategoriesHeuristic class
+	instanceVariableNames: ''!
+
+!classDefinition: #NoHierarchyWordInClassNameHeuristic category: #SmalltalkMentor!
+SmalltalkClassHeuristic subclass: #NoHierarchyWordInClassNameHeuristic
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'SmalltalkMentor'!
+!classDefinition: 'NoHierarchyWordInClassNameHeuristic class' category: #SmalltalkMentor!
+NoHierarchyWordInClassNameHeuristic class
 	instanceVariableNames: ''!
 
 !classDefinition: #OneInitializeMessageHeuristic category: #SmalltalkMentor!
@@ -1423,6 +1433,43 @@ value
 		inject: OrderedCollection new
 		into: [ :findings :eachSide |
 			findings addAll: (self findingsIn: eachSide); yourself ]! !
+
+!NoHierarchyWordInClassNameHeuristic methodsFor: 'accessing' stamp: 'HAW 25/Sep/2026, 4:42:18 pm (UTC)'!
+description
+
+	^'A class name should not carry the words Abstract, Implementation or Impl: they say something about the hierarchy or the code and not about what the object is. The class that gathers what its subclasses share takes the plain name, and each subclass says what makes it particular.'! !
+
+!NoHierarchyWordInClassNameHeuristic methodsFor: 'accessing' stamp: 'HAW 25/Sep/2026, 4:42:18 pm (UTC)'!
+name
+
+	^'No Abstract, Implementation or Impl in a class name'! !
+
+!NoHierarchyWordInClassNameHeuristic methodsFor: 'evaluating' stamp: 'HAW 25/Sep/2026, 4:42:18 pm (UTC)'!
+value
+
+	^(self wordsNotToUseIn: reviewedClass name)
+		ifEmpty: [ #() ]
+		ifNotEmpty: [ :wordsUsed | Array with: (self findingFor: wordsUsed) ]! !
+
+!NoHierarchyWordInClassNameHeuristic methodsFor: 'private' stamp: 'HAW 25/Sep/2026, 4:42:18 pm (UTC)'!
+findingFor: wordsUsed
+
+	^SmalltalkMentorFinding
+		title: self name, ': ', reviewedClass name
+		detail: 'The class ', reviewedClass name, ' carries ', (', ' join: wordsUsed), ' in its name, which says something about the hierarchy or the code and not about what the object is. Give the plain name to the class that gathers what its subclasses share, and say in each subclass what makes it particular.'
+		editKind: #none
+		editTarget: nil! !
+
+!NoHierarchyWordInClassNameHeuristic methodsFor: 'private' stamp: 'HAW 25/Sep/2026, 4:42:18 pm (UTC)'!
+wordsNotToUseIn: aClassName
+
+	^aClassName camelCaseWords select: [ :aWord |
+		self class wordsNotToUse anySatisfy: [ :aWordNotToUse | aWordNotToUse sameAs: aWord ]]! !
+
+!NoHierarchyWordInClassNameHeuristic class methodsFor: 'words' stamp: 'HAW 25/Sep/2026, 4:42:18 pm (UTC)'!
+wordsNotToUse
+
+	^#('Abstract' 'Implementation' 'Impl')! !
 
 !OneInitializeMessageHeuristic methodsFor: 'accessing' stamp: 'HAW 8/Sep/2026, 2:31:19 pm (UTC)'!
 description
@@ -3438,7 +3485,7 @@ title: aTitle detail: aDetail editKind: anEditKind editTarget: anEditTarget
 		editKind: anEditKind
 		editTarget: anEditTarget! !
 
-!SmalltalkMentorReview methodsFor: 'verifications' stamp: 'HAW 9/Sep/2026, 7:23:56 pm (UTC)'!
+!SmalltalkMentorReview methodsFor: 'verifications' stamp: 'HAW 25/Sep/2026, 4:42:44 pm (UTC)'!
 classHeuristicClasses
 
 	^{
@@ -3449,6 +3496,7 @@ classHeuristicClasses
 		MethodsAreCategorizedHeuristic.
 		NoEmptyMethodCategoriesHeuristic.
 		RepeatedClassWordHeuristic.
+		NoHierarchyWordInClassNameHeuristic.
 		InstanceCreationFunnelHeuristic.
 		OneInitializeMessageHeuristic.
 		ClassIsReferencedHeuristic.

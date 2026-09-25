@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8158] on 10 September 2026 at 2:02:25 pm'!
-'Description Re-run the heuristics when a method changes, add tree shortcuts and pause highlighting while editing'!
-!provides: 'SmalltalkMentorTests' 1 32!
+'From Cuis7.9 [latest update: #8184] on 25 September 2026 at 1:47:42 pm'!
+'Description Flag a class named with Abstract, Implementation or Impl'!
+!provides: 'SmalltalkMentorTests' 1 33!
 !requires: 'SmalltalkMentor' nil nil nil!
 SystemOrganization addCategory: #SmalltalkMentorTests!
 
@@ -111,6 +111,37 @@ testClassMustBeReferenced
 	self assert: findings notEmpty.
 	self assert:
 		((ClassIsReferencedHeuristic for: SmalltalkMentorFinding) value) isEmpty! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 25/Sep/2026, 4:42:44 pm (UTC)'!
+testClassNamedAbstractIsFlagged
+
+	| classToVerify findings |
+
+	classToVerify := self newFixtureClassNamed: #SMMentorAbstractFixture superclass: Object.
+	findings := (NoHierarchyWordInClassNameHeuristic for: classToVerify) value.
+
+	self assert: findings size equals: 1.
+	self assert: (findings first title includesSubString: 'SMMentorAbstractFixture')! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 25/Sep/2026, 4:42:44 pm (UTC)'!
+testClassNamedImplementationOrImplIsFlagged
+
+	| implementationClass implClass |
+
+	implementationClass := self newFixtureClassNamed: #SMMentorFixtureImplementation superclass: Object.
+	implClass := self newFixtureClassNamed: #SMMentorFixtureImpl superclass: Object.
+
+	self assert: (NoHierarchyWordInClassNameHeuristic for: implementationClass) value size equals: 1.
+	self assert: (NoHierarchyWordInClassNameHeuristic for: implClass) value size equals: 1! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 25/Sep/2026, 4:42:44 pm (UTC)'!
+testClassNamedWithAWordThatOnlyStartsLikeAbstractIsNotFlagged
+
+	| classToVerify |
+
+	classToVerify := self newFixtureClassNamed: #SMMentorFixtureImplementer superclass: Object.
+
+	self assert: (NoHierarchyWordInClassNameHeuristic for: classToVerify) value isEmpty! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 6:56:07 pm (UTC)'!
 testClassReviewListsEachMethodWithItsFailedHeuristicsThenTheLLMReview

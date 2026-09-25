@@ -17,6 +17,7 @@
 - [message-names] Message names should help reading the collaboration, that is when the message is sent to a receiver, as prose
 - [no-set-get] Message name should not start with get or set for getters or setters
 - [no-class-name-prefix] Message names and instance variable names should not have the class name as prefix. In `MCPToolProperty`, `propertyName` and `propertyDefinition` should be `name` and `definition`, because they are already read in the context of their class. The exception is a class side message whose name would shadow the `Class`/`Metaclass`/`Object` protocol (`name`, `definition`, `category`, `comment`, `className` are taken there): prefix only when the protocol says you must, and only on the class side
+- [no-abstract-in-class-name] A class name should never carry the words `Abstract`, `Implementation` or `Impl`. They say something about the hierarchy or the code, not about what the object is, and a name is read for what it is: the class that gathers what refactoring tool boxes share is `MCPRefactoringToolBox`, and the one with the refactorings of the base image is `MCPBaseRefactoringToolBox`, not `MCPAbstractRefactoringToolBox` and `MCPRefactoringToolBox`. The general one takes the plain name and the particular ones say what makes them particular
 
 ## Object design
 - [error-messages-as-class-methods] Error messages should be define as class methods and not as literal strings
