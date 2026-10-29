@@ -1,7 +1,7 @@
 'From Cuis7.9 [latest update: #8184] on 25 September 2026 at 1:47:42 pm'!
 'Description Flag a class named with Abstract, Implementation or Impl'!
-!provides: 'SmalltalkMentorTests' 1 33!
-!requires: 'SmalltalkMentor' nil nil nil!
+!provides: 'SmalltalkMentorTests' '1.33.0'!
+!requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
 
 

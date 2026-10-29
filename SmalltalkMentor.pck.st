@@ -1,8 +1,8 @@
 'From Cuis7.9 [latest update: #8184] on 25 September 2026 at 1:47:38 pm'!
 'Description Flag a class named with Abstract, Implementation or Impl'!
-!provides: 'SmalltalkMentor' 1 65!
-!requires: 'JSON' 1 29 nil!
-!requires: 'OSProcess' 1 36 nil!
+!provides: 'SmalltalkMentor' '1.65.0'!
+!requires: 'JSON' '1.29.0' '1.*.*'!
+!requires: 'OSProcess' '1.36.0' '1.*.*'!
 SystemOrganization addCategory: #SmalltalkMentor!
 
 
