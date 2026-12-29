@@ -8,6 +8,7 @@
 - [test-name-convention] Test names should synthesize the setup, exercise and verification of the test.
 - [testN-prefix-preserved] If you suggest to change the name of a test and that name has the format `testN` where N is an integer of any number of digits, the new name you suggest should start with the original `testN`
 - [one-thing-per-test] Test should only exercise one thing to test
+- [testing-collection] When a test verifies the contents of a collection, assert its size and the inclusion of every expected element, or compare it for equality with the expected collection. Asserting only inclusion lets unexpected extra elements pass, and asserting only the size does not verify which elements are there.
 
 ## Naming
 - [variable-name-reveals-role] Variable names should not be meaningless and it should reveal the role of the object it is naming, not the type of it

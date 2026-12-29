@@ -1,5 +1,5 @@
-'From Cuis7.9 [latest update: #8184] on 25 September 2026 at 1:47:42 pm'!
-'Description Flag a class named with Abstract, Implementation or Impl'!
+'From Cuis7.11 [latest update: #8442] on 29 December 2026 at 12:49:33 pm'!
+'Description Add testing-collection heuristic'!
 !provides: 'SmalltalkMentorTests' '1.33.0'!
 !requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
@@ -823,6 +823,20 @@ testTestNameConvention
 	account := Account withBalance: 100.
 	self assert: account balance equals: 100'
 		fix: [ :suggestedSource | false ]! !
+
+!SmalltalkMentorHeuristicTest methodsFor: 'testing heuristics tests' stamp: 'HAW 29/Dec/2026, 3:49:19 pm (UTC)'!
+testTestingCollection
+
+	self
+		assertHeuristic: 'testing-collection'
+		caughtIn: 'testActiveCustomersAreListed
+	| activeCustomers |
+	activeCustomers := customerBook activeCustomers.
+	self assert: (activeCustomers includes: johnLennon).
+	self assert: (activeCustomers includes: paulMcCartney)'
+		fix: [ :suggestedSource |
+			(suggestedSource includesCaseInsensitive: 'size')
+				or: [ suggestedSource includesCaseInsensitive: 'equals:' ] ]! !
 
 !SmalltalkMentorHeuristicTest methodsFor: 'testing heuristics tests' stamp: 'HAW 9/Sep/2026, 2:32:27 am (UTC)'!
 testTestingForEquality
