@@ -226,6 +226,14 @@ SmalltalkMentorMethodHeuristicTest suite run.
 - **Entry points.** `SmalltalkMentor` installs the menus and the `cmd+0` shortcut, keeps the
   current provider and language, and builds the LLM prompt from the heuristics file.
 
+## To do
+
+- Suggested: add a fixed heuristic for `[error-messages-as-class-methods]`.
+- Suggested: add a fixed heuristic for `[subclass-for-knowledge-not-implementation]`.
+- Add a fixed method heuristic for `[testing-collection]`, using LiveTyping to know the receiver
+  is a collection: flag a test asserting `includes:` without asserting size or equality.
+  Waiting for the LiveTyping changes.
+
 ---
 
 *Smalltalk Mentor uses Large Language Models; their suggestions are advice, not ground
