@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 29 December 2026 at 12:49:33 pm'!
-'Description Add testing-collection heuristic'!
+'From Cuis7.11 [latest update: #8442] on 29 December 2026 at 6:59:43 pm'!
+'Description Detect setters with CompiledMethod>>isSetterOf:at:'!
 !provides: 'SmalltalkMentorTests' '1.33.0'!
 !requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
@@ -1222,6 +1222,13 @@ testAssignedFailingSendIsFlagged
 	self assert: ExceptionBlockWithoutAssignmentHeuristic flagsInTest: 'testFails | result | result := [ self error: ''x'' ] on: Error do: [ :error | error ]. self assert: result isNil'.
 	self deny: ExceptionBlockWithoutAssignmentHeuristic flagsInTest: 'testFails self should: [ self error: ''x'' ] raise: Error withMessageText: ''x'''! !
 
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 29/Dec/2026, 9:53:54 pm (UTC)'!
+testAssigningTheArgumentAndAnsweringSomethingElseIsNotASetter
+
+	self
+		deny: AvoidSettersHeuristic
+		flags: 'value: aValue value := aValue. ^true'! !
+
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 8/Sep/2026, 11:23:10 pm (UTC)'!
 testBooleanOperatorsAreFlagged
 
@@ -1441,13 +1448,30 @@ testQuotedSymbolLiteralIsNotConfusedWithCode
 	self deny: EqualityOverIdentityHeuristic flags: 'identitySelector ^#''=='''.
 	self deny: IfTrueIfFalseOrderHeuristic flags: 'blockOpener ^#''['''! !
 
-!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 8/Sep/2026, 11:35:47 pm (UTC)'!
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 29/Dec/2026, 9:53:54 pm (UTC)'!
 testSetterIsFlagged
 
 	self assert: AvoidSettersHeuristic flags: 'value: aValue value := aValue'.
 	self deny: AvoidSettersHeuristic flags: 'value ^value'.
 	self deny: AvoidSettersHeuristic flags: 'syncWith: anInstance value := anInstance value'.
-	self deny: AvoidSettersHeuristic flags: 'initializeValue: aValue value := aValue'! !
+	self deny: AvoidSettersHeuristic flags: 'initializeValue: aValue value := aValue'.
+	self deny: AvoidSettersHeuristic flags: 'other: aValue value := aValue'! !
+
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 29/Dec/2026, 9:53:54 pm (UTC)'!
+testSetterOfAClassInstanceVariableIsFlagged
+
+	self fixture class addInstVarName: 'registry'.
+
+	self
+		assert: AvoidSettersHeuristic
+		flagsInClassSide: 'registry: aRegistry registry := aRegistry'! !
+
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 29/Dec/2026, 9:53:54 pm (UTC)'!
+testSetterOfAnInheritedInstanceVariableIsFlagged
+
+	self assert: (AvoidSettersHeuristic
+		flags: 'value: aValue value := aValue'
+		compiledIn: self fixtureSubclass)! !
 
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 8/Sep/2026, 11:43:55 pm (UTC)'!
 testSizeEqualZeroIsFlagged

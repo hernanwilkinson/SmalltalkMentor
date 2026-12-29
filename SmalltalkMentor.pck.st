@@ -1,5 +1,5 @@
-'From Cuis7.9 [latest update: #8184] on 25 September 2026 at 1:47:38 pm'!
-'Description Flag a class named with Abstract, Implementation or Impl'!
+'From Cuis7.11 [latest update: #8442] on 29 December 2026 at 6:59:41 pm'!
+'Description Detect setters with CompiledMethod>>isSetterOf:at:'!
 !provides: 'SmalltalkMentor' '1.65.0'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
 !requires: 'OSProcess' '1.36.0' '1.*.*'!
@@ -2012,26 +2012,14 @@ name
 
 	^'Avoid setters'! !
 
-!AvoidSettersHeuristic methodsFor: 'evaluating' stamp: 'HAW 9/Sep/2026, 7:44:19 pm (UTC)'!
+!AvoidSettersHeuristic methodsFor: 'evaluating' stamp: 'HAW 29/Dec/2026, 9:54:07 pm (UTC)'!
 fails
 
-	^self hasSetterSelector and: [ self hasSetterBody ]! !
+	| instanceVariableNames |
 
-!AvoidSettersHeuristic methodsFor: 'private' stamp: 'HAW 8/Sep/2026, 11:57:56 pm (UTC)'!
-hasSetterBody
-
-	| statements |
-
-	statements := self statements.
-	^statements size = 2
-		and: [ statements first isAssignmentOfArgumentToInstanceVariable ]! !
-
-!AvoidSettersHeuristic methodsFor: 'private' stamp: 'HAW 8/Sep/2026, 11:49:43 pm (UTC)'!
-hasSetterSelector
-
-	^self isClassSide not
-		and: [ (self selector beginsWith: 'initialize') not
-		and: [ self selector numArgs = 1 ] ]! !
+	instanceVariableNames := self reviewedClass allInstVarNames.
+	^(1 to: instanceVariableNames size) anySatisfy: [ :index |
+		compiledMethod isSetterOf: (instanceVariableNames at: index) at: index ]! !
 
 !ComparisonWithNilHeuristic methodsFor: 'accessing' stamp: 'HAW 8/Sep/2026, 11:18:10 pm (UTC)'!
 description
@@ -4496,11 +4484,6 @@ isAllowedInInitialize
 
 	^self isAssignmentNode! !
 
-!ParseNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 8/Sep/2026, 11:37:51 pm (UTC)'!
-isAssignmentOfArgumentToInstanceVariable
-
-	^false! !
-
 !ParseNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 8/Sep/2026, 11:37:44 pm (UTC)'!
 isBooleanPseudoVariable
 
@@ -4575,12 +4558,6 @@ isZeroLiteral
 valueExpression
 
 	^self! !
-
-!AssignmentNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 9/Sep/2026, 3:08:20 am (UTC)'!
-isAssignmentOfArgumentToInstanceVariable
-
-	^(self variable isKindOf: InstanceVariableNode)
-		and: [ self value isKindOf: TempVariableNode ]! !
 
 !AssignmentNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 8/Sep/2026, 11:38:00 pm (UTC)'!
 valueExpression
