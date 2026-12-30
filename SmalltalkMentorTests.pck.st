@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 29 December 2026 at 6:59:43 pm'!
-'Description Detect setters with CompiledMethod>>isSetterOf:at:'!
+'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 5:42:51 pm'!
+'Description Review classes whose selectors are UnicodeSymbols'!
 !provides: 'SmalltalkMentorTests' '1.33.0'!
 !requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
@@ -457,6 +457,22 @@ testReviewsIgnoreChangesInOtherClasses
 	classToVerify compile: 'sameAs: anObject ^self = anObject' classified: 'comparing'.
 	classReview noteChangeOf: Object -> #yourself.
 	self assert: methodNode contents first kind equals: #failedHeuristic! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 7:45:41 pm (UTC)'!
+testSelectorWithNonAsciiCharactersRepeatingAClassWordIsFlagged
+
+	| classToVerify findings |
+
+	classToVerify := self newFixture.
+	classToVerify
+		compile: 'fixtureVálida: aValue ^aValue' asUnicodeString
+		classified: 'accessing'.
+	self assert: classToVerify selectors anyOne class equals: UnicodeSymbol.
+
+	findings := (RepeatedClassWordHeuristic for: classToVerify) value.
+
+	self assert: (findings anySatisfy: [ :finding |
+		finding title includesSubString: 'fixtureV' ])! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 1:50:04 pm (UTC)'!
 testSentMessageMustHaveImplementer

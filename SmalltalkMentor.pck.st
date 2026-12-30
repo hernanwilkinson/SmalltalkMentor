@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 29 December 2026 at 6:59:41 pm'!
-'Description Detect setters with CompiledMethod>>isSetterOf:at:'!
+'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 5:42:49 pm'!
+'Description Review classes whose selectors are UnicodeSymbols'!
 !provides: 'SmalltalkMentor' '1.65.0'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
 !requires: 'OSProcess' '1.36.0' '1.*.*'!
@@ -4989,6 +4989,11 @@ smalltalkLiteralMask
 	^Character value: 1! !
 
 !Symbol methodsFor: '*SmalltalkMentor' stamp: 'HAW 8/Sep/2026, 11:56:45 pm (UTC)'!
+firstKeywordWithoutColon
+
+	^self asString copyUpTo: $:! !
+
+!UnicodeSymbol methodsFor: '*SmalltalkMentor' stamp: 'HAW 30/Dec/2026, 7:45:41 pm (UTC)'!
 firstKeywordWithoutColon
 
 	^self asString copyUpTo: $:! !
