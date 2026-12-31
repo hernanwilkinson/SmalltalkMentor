@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 9:56:41 pm'!
-'Description Run the fixed heuristics in the background and show failed totals in the review trees'!
+'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 10:46:40 pm'!
+'Description Do not flag the default method category as empty'!
 !provides: 'SmalltalkMentor' '1.65.0'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
 !requires: 'OSProcess' '1.36.0' '1.*.*'!
@@ -1436,11 +1436,12 @@ findingFor: aCategoryName in: aClassOrMetaclass
 		editKind: #none
 		editTarget: nil! !
 
-!NoEmptyMethodCategoriesHeuristic methodsFor: 'private' stamp: 'HAW 9/Sep/2026, 2:46:27 am (UTC)'!
+!NoEmptyMethodCategoriesHeuristic methodsFor: 'private' stamp: 'HAW 31/Dec/2026, 1:39:54 am (UTC)'!
 findingsIn: aClassOrMetaclass
 
 	^aClassOrMetaclass emptyMethodCategories
-		collect: [ :each | self findingFor: each in: aClassOrMetaclass ]! !
+		reject: [ :each | each = ClassOrganizer defaultCategory ]
+		thenCollect: [ :each | self findingFor: each in: aClassOrMetaclass ]! !
 
 !NoEmptyMethodCategoriesHeuristic methodsFor: 'evaluating' stamp: 'HAW 9/Sep/2026, 1:47:53 pm (UTC)'!
 value

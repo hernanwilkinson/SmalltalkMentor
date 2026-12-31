@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 9:56:43 pm'!
-'Description Run the fixed heuristics in the background and show failed totals in the review trees'!
+'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 10:46:42 pm'!
+'Description Do not flag the default method category as empty'!
 !provides: 'SmalltalkMentorTests' '1.33.0'!
 !requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
@@ -303,6 +303,26 @@ testClassVariableMustBeReadAndWritten
 	self assert: (findings anySatisfy: [ :finding |
 		finding editKind = #variable
 			and: [ finding editTarget value = 'UnusedClassVariable' ] ])! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 31/Dec/2026, 1:39:47 am (UTC)'!
+testDefaultMethodCategoryOfAClassWithoutMethodsIsNotFlagged
+
+	| classToVerify |
+
+	classToVerify := self newFixture.
+	self assert: (classToVerify organization categories includes: ClassOrganizer defaultCategory).
+	self assert: (NoEmptyMethodCategoriesHeuristic for: classToVerify) value isEmpty! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 31/Dec/2026, 1:39:47 am (UTC)'!
+testEmptyMethodCategoryIsFlaggedButNotTheDefaultOne
+
+	| classToVerify findings |
+
+	classToVerify := self newFixture.
+	classToVerify class organization addCategory: 'unused protocol'.
+	findings := (NoEmptyMethodCategoriesHeuristic for: classToVerify) value.
+	self assert: findings size equals: 1.
+	self assert: (findings first title includesSubString: 'unused protocol')! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
 testHeuristicsRunProgressGoesFromZeroToOne
