@@ -33,11 +33,15 @@ submenú **Smalltalk Mentor** del botón derecho):
   al seleccionar una ves su descripción arriba y el código abajo, con las partes que fallan
   resaltadas. La última opción, *Ask the LLM for a better version*, le pide al modelo una
   versión mejor y abre la conversación.
-- una **clase**: a la izquierda ves las heurísticas de clase que fallan y, debajo de
-  *Instance methods* y *Class methods*, cada categoría y cada método con sus heurísticas
-  fallidas.
+- una **clase**: a la izquierda ves, debajo de *Class heuristics*, las heurísticas de clase
+  que fallan y, debajo de *Instance methods* y *Class methods*, cada categoría y cada método
+  con sus heurísticas fallidas.
 - una **categoría de métodos** o una **categoría de clases**: lo mismo, para cada método o
   cada clase de la categoría.
+
+Las heurísticas fijas corren solas al abrir la ventana, sin bloquearla: la barra debajo del
+árbol muestra el avance. Cada nodo muestra entre paréntesis el total de heurísticas que
+fallan debajo de él, y un `(?)` mientras todavía no corrieron.
 
 Con el botón derecho sobre un nodo del árbol podés volver a correr la revisión (*Run
 again*) o abrir un browser (*Browse*). Los botones de abajo cambian el proveedor de LLM,
@@ -69,10 +73,15 @@ from the right-click **Smalltalk Mentor** submenu):
   its description on top and the source below, with the failing parts highlighted. The last
   entry, *Ask the LLM for a better version*, asks the model for a better version and opens
   the conversation.
-- a **class**: on the left you get the class heuristics that fail and, under *Instance
-  methods* and *Class methods*, every category and every method with its failed heuristics.
+- a **class**: on the left you get, under *Class heuristics*, the class heuristics that fail
+  and, under *Instance methods* and *Class methods*, every category and every method with
+  its failed heuristics.
 - a **method category** or a **class category**: the same, for every method or every class
   in the category.
+
+The fixed heuristics run on their own when the window opens, without blocking it: the bar
+below the tree shows the progress. Every node shows in parentheses the total of heuristics
+that fail below it, and a `(?)` while they have not run yet.
 
 Right-click a tree node to re-run its review (*Run again*) or open a browser on it
 (*Browse*). The buttons below the tree change the LLM provider, the model effort and the
@@ -214,7 +223,9 @@ SmalltalkMentorMethodHeuristicTest suite run.
 - **Reviews.** `SmalltalkMentorReview` holds the tree window, the detail pane and the lists of
   heuristics to run; its subclasses `SmalltalkMentorClassReview`, `SmalltalkMentorMethodReview`,
   `SmalltalkMentorMethodCategoryReview` and `SmalltalkMentorClassCategoryReview` build the
-  tree roots. Children of a method node are computed when the node is expanded.
+  tree roots. A `SmalltalkMentorHeuristicsRun` computes, in a background process, the
+  children of the nodes that wait for their heuristics (the class heuristics of a class and
+  each method), and the tree shows the totals as they arrive.
 - **Conversation.** `SmalltalkMentorConversation` is the LLM panel: the transcript, the original
   and suggested sources and the follow-up input.
 - **Providers.** `LLMProvider` and its subclasses (`AnthropicProvider`, `GeminiProvider`,

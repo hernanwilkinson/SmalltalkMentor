@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 5:42:49 pm'!
-'Description Review classes whose selectors are UnicodeSymbols'!
+'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 9:56:41 pm'!
+'Description Run the fixed heuristics in the background and show failed totals in the review trees'!
 !provides: 'SmalltalkMentor' '1.65.0'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
 !requires: 'OSProcess' '1.36.0' '1.*.*'!
@@ -546,9 +546,19 @@ Object subclass: #SmalltalkMentorFinding
 SmalltalkMentorFinding class
 	instanceVariableNames: ''!
 
+!classDefinition: #SmalltalkMentorHeuristicsRun category: #SmalltalkMentor!
+Object subclass: #SmalltalkMentorHeuristicsRun
+	instanceVariableNames: 'review pendingNodes completedCount process'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'SmalltalkMentor'!
+!classDefinition: 'SmalltalkMentorHeuristicsRun class' category: #SmalltalkMentor!
+SmalltalkMentorHeuristicsRun class
+	instanceVariableNames: ''!
+
 !classDefinition: #SmalltalkMentorReview category: #SmalltalkMentor!
 Object subclass: #SmalltalkMentorReview
-	instanceVariableNames: 'mentor window treeMorph detailHolder treeRoots methodReviewCache providerButton thinkingToast selectedIndex effortButton'
+	instanceVariableNames: 'mentor window treeMorph detailHolder treeRoots methodReviewCache providerButton thinkingToast selectedIndex effortButton heuristicsRun progressBar'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'SmalltalkMentor'!
@@ -807,17 +817,23 @@ ancestorsOf: anItemMorph
 			level := each indentLevel ] ].
 	^ancestors! !
 
-!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 10/Sep/2026, 4:32:32 pm (UTC)'!
-openPath: labels
+!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
+openPath: nodes
 
 	scroller submorphs ifEmpty: [ ^self ].
-	scroller submorphs first openPath: labels adaptor: #asString compare: #=! !
+	scroller submorphs first openPath: nodes adaptor: #label compare: #=! !
 
-!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 10/Sep/2026, 4:32:29 pm (UTC)'!
-reopenPath: labels
+!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+refreshLabels
 
-	labels size to: 1 by: -1 do: [ :size |
-		self openPath: (labels first: size).
+	scroller submorphsDo: [ :each |
+		each contents: each complexContents asString; redrawNeeded ]! !
+
+!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
+reopenPath: nodes
+
+	nodes size to: 1 by: -1 do: [ :size |
+		self openPath: (nodes first: size).
 		selectedMorph ifNotNil: [ ^self ] ]! !
 
 !SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 10/Sep/2026, 4:33:44 pm (UTC)'!
@@ -825,12 +841,12 @@ rowsAbove: anItemMorph
 
 	^scroller submorphs first: (scroller submorphs indexOf: anItemMorph) - 1! !
 
-!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 10/Sep/2026, 4:34:58 pm (UTC)'!
+!SmalltalkMentorTreeMorph methodsFor: 'selection' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 selectedPath
 
 	selectedMorph ifNil: [ ^#() ].
 	^(self ancestorsOf: selectedMorph), { selectedMorph }
-		collect: [ :each | each complexContents asString ]! !
+		collect: [ :each | each complexContents ]! !
 
 !SmalltalkMentorConversationTextMorph methodsFor: 'model access' stamp: 'HAW 9/Sep/2026, 2:01:44 am (UTC)'!
 canDiscardEdits
@@ -842,14 +858,14 @@ windowColor
 
 	^Theme current browser! !
 
-!SmalltalkMentorReviewWindow methodsFor: 'closing' stamp: 'HAW 10/Sep/2026, 4:34:23 pm (UTC)'!
+!SmalltalkMentorReviewWindow methodsFor: 'closing' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 delete
 
 	| closingReview |
 
 	closingReview := model.
 	super delete.
-	owner ifNil: [ closingReview stopObservingChanges ]! !
+	owner ifNil: [ closingReview stopObservingChanges; stopHeuristicsRun ]! !
 
 !SmalltalkMentorReviewWindow class methodsFor: 'instance creation' stamp: 'HAW 10/Sep/2026, 4:34:06 pm (UTC)'!
 for: aReview
@@ -2046,13 +2062,13 @@ name
 
 	^'ifEmpty: over isEmpty ifTrue:'! !
 
-!ConditionalOnEmptyTestHeuristic methodsFor: 'evaluating' stamp: 'HAW 9/Sep/2026, 7:44:23 pm (UTC)'!
+!ConditionalOnEmptyTestHeuristic methodsFor: 'evaluating' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 findFailingNodes
 
 	^(self messageNodes select: [ :each |
-		each isConditionalSend
-			and: [ each receiver isSendOfAnyOf: #(isEmpty notEmpty isEmptyOrNil) ] ])
-		collect: [ :each | each receiver ]! !
+		each isConditionalSend and: [
+			each receiverOrCascadeReceiver isSendOfAnyOf: #(isEmpty notEmpty isEmptyOrNil) ] ])
+		collect: [ :each | each receiverOrCascadeReceiver ]! !
 
 !ConditionalOnNilTestHeuristic methodsFor: 'accessing' stamp: 'HAW 8/Sep/2026, 11:18:17 pm (UTC)'!
 description
@@ -2064,13 +2080,13 @@ name
 
 	^'ifNil: over isNil ifTrue:'! !
 
-!ConditionalOnNilTestHeuristic methodsFor: 'evaluating' stamp: 'HAW 9/Sep/2026, 7:44:23 pm (UTC)'!
+!ConditionalOnNilTestHeuristic methodsFor: 'evaluating' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 findFailingNodes
 
 	^(self messageNodes select: [ :each |
-		each isConditionalSend
-			and: [ each receiver isSendOfAnyOf: #(isNil notNil isNotNil) ] ])
-		collect: [ :each | each receiver ]! !
+		each isConditionalSend and: [
+			each receiverOrCascadeReceiver isSendOfAnyOf: #(isNil notNil isNotNil) ] ])
+		collect: [ :each | each receiverOrCascadeReceiver ]! !
 
 !DenyOverAssertNotHeuristic methodsFor: 'accessing' stamp: 'HAW 8/Sep/2026, 11:15:43 pm (UTC)'!
 description
@@ -2497,11 +2513,11 @@ name
 
 	^'isEmpty over size = 0'! !
 
-!SizeComparedWithZeroHeuristic methodsFor: 'private' stamp: 'HAW 9/Sep/2026, 7:22:36 pm (UTC)'!
+!SizeComparedWithZeroHeuristic methodsFor: 'private' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 isSizeComparedWithZero: aMessageNode
 
 	^(aMessageNode isSendOfAnyOf: #(= == ~= ~~ > <=))
-		and: [ (aMessageNode receiver isSendOfAnyOf: #(size))
+		and: [ (aMessageNode receiverOrCascadeReceiver isSendOfAnyOf: #(size))
 		and: [ aMessageNode arguments first isZeroLiteral ] ]! !
 
 !SizeComparedWithZeroHeuristic methodsFor: 'evaluating' stamp: 'HAW 9/Sep/2026, 7:44:23 pm (UTC)'!
@@ -2572,12 +2588,6 @@ switchLanguage
 
 	language := language = 'Spanish' ifTrue: [ 'English' ] ifFalse: [ 'Spanish' ]! !
 
-!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 7:06:03 am (UTC)'!
-announceReviewOf: aDescription
-
-	UISupervisor showTransientToastLabeled:
-		'Smalltalk Mentor is reviewing ', aDescription, ' with ', self provider name! !
-
 !SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 11:40:08 am (UTC)'!
 codeProviderOf: aMorph
 
@@ -2586,20 +2596,19 @@ codeProviderOf: aMorph
 	(aMorph respondsTo: #model) ifTrue: [ ^aMorph model ].
 	^nil! !
 
-!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 3:07:07 am (UTC)'!
+!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 30/Dec/2026, 11:17:20 pm (UTC)'!
 reviewClass: aClass selector: aSelector
 
 	(aClass isNil or: [ aSelector isNil ]) ifTrue: [
 		^PopUpMenu inform: self class selectMethodFirstMessage ].
 	(aClass includesSelector: aSelector) ifFalse: [
 		^PopUpMenu inform: (self class notInstalledMessageFor: aSelector) ].
-	self announceReviewOf: aClass name, '>>', aSelector printString.
 	SmalltalkMentorMethodReview
 		openOn: aClass
 		selector: aSelector
 		mentor: self copy! !
 
-!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 3:07:09 am (UTC)'!
+!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 30/Dec/2026, 11:17:20 pm (UTC)'!
 reviewClassCategoryFromMorph: aMorph
 
 	| systemCategory |
@@ -2609,17 +2618,15 @@ reviewClassCategoryFromMorph: aMorph
 		do: [ :error | nil ].
 	systemCategory ifNil: [
 		^PopUpMenu inform: self class selectClassCategoryFirstMessage ].
-	self announceReviewOf: 'class category ', systemCategory asString.
 	SmalltalkMentorClassCategoryReview openOn: systemCategory mentor: self copy! !
 
-!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 2:55:07 pm (UTC)'!
+!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 30/Dec/2026, 11:17:20 pm (UTC)'!
 reviewClassFromMorph: aMorph
 
 	| aClass |
 
 	aClass := [ aMorph model selectedClass ] on: Error do: [ :error | nil ].
 	aClass ifNil: [ ^PopUpMenu inform: self class selectClassFirstMessage ].
-	self announceReviewOf: 'class ', aClass name.
 	SmalltalkMentorClassReview openOn: aClass mentor: self copy! !
 
 !SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 11:40:10 am (UTC)'!
@@ -2634,7 +2641,7 @@ reviewFromMorph: aMorph
 		reviewClass: codeProvider selectedClassOrMetaClass
 		selector: codeProvider selectedMessageName! !
 
-!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 9/Sep/2026, 3:07:11 am (UTC)'!
+!SmalltalkMentor methodsFor: 'reviewing' stamp: 'HAW 30/Dec/2026, 11:17:20 pm (UTC)'!
 reviewMethodCategoryFromMorph: aMorph
 
 	| browser classOrMetaclass category |
@@ -2648,7 +2655,6 @@ reviewMethodCategoryFromMorph: aMorph
 		do: [ :error | nil ].
 	(classOrMetaclass isNil or: [ category isNil ]) ifTrue: [
 		^PopUpMenu inform: self class selectMethodCategoryFirstMessage ].
-	self announceReviewOf: 'method category ', category asString, ' of ', classOrMetaclass name.
 	SmalltalkMentorMethodCategoryReview
 		openOn: category
 		of: classOrMetaclass
@@ -3473,6 +3479,53 @@ title: aTitle detail: aDetail editKind: anEditKind editTarget: anEditTarget
 		editKind: anEditKind
 		editTarget: anEditTarget! !
 
+!SmalltalkMentorHeuristicsRun methodsFor: 'initialization' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+initializeReview: aReview pendingNodes: nodes
+
+	review := aReview.
+	pendingNodes := nodes.
+	completedCount := 0.
+	process := [ self value ] newProcess! !
+
+!SmalltalkMentorHeuristicsRun methodsFor: 'evaluating' stamp: 'HAW 30/Dec/2026, 11:19:40 pm (UTC)'!
+complete: aNode
+
+	aNode contents.
+	completedCount := completedCount + 1.
+	review noteHeuristicsProgress! !
+
+!SmalltalkMentorHeuristicsRun methodsFor: 'evaluating' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+progress
+
+	^pendingNodes
+		ifEmpty: [ 1 ]
+		ifNotEmpty: [ completedCount / pendingNodes size ]! !
+
+!SmalltalkMentorHeuristicsRun methodsFor: 'evaluating' stamp: 'HAW 30/Dec/2026, 11:19:40 pm (UTC)'!
+value
+
+	pendingNodes do: [ :each | self complete: each ]! !
+
+!SmalltalkMentorHeuristicsRun methodsFor: 'running' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+start
+
+	process
+		priority: Processor userBackgroundPriority;
+		name: 'Smalltalk Mentor heuristics';
+		resume! !
+
+!SmalltalkMentorHeuristicsRun methodsFor: 'running' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+stop
+
+	process terminate! !
+
+!SmalltalkMentorHeuristicsRun class methodsFor: 'instance creation' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+on: aReview
+
+	^self new
+		initializeReview: aReview
+		pendingNodes: aReview nodesWaitingForHeuristics! !
+
 !SmalltalkMentorReview methodsFor: 'verifications' stamp: 'HAW 25/Sep/2026, 4:42:44 pm (UTC)'!
 classHeuristicClasses
 
@@ -3529,16 +3582,6 @@ methodHeuristicClasses
 methodHeuristicsFor: aCompiledMethod
 
 	^self methodHeuristicClasses collect: [ :each | each for: aCompiledMethod ]! !
-
-!SmalltalkMentorReview methodsFor: 'verifications' stamp: 'HAW 9/Sep/2026, 2:23:34 am (UTC)'!
-rootNodesFor: aClass
-
-	| roots |
-
-	roots := self heuristicRootNodesFor: aClass.
-	roots add: (self methodsSideNodeFor: aClass label: 'Instance methods').
-	roots add: (self methodsSideNodeFor: aClass class label: 'Class methods').
-	^roots! !
 
 !SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 9/Sep/2026, 2:40:38 pm (UTC)'!
 addClassHeuristicRootsFor: aClass to: roots
@@ -3603,6 +3646,16 @@ categoryNodesFor: aClassOrMetaclass
 
 	^aClassOrMetaclass nonEmptyMethodCategories asSortedCollection
 		collect: [ :each | self categoryNodeFor: each in: aClassOrMetaclass ]! !
+
+!SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+classHeuristicsNodeFor: aClass
+
+	^SmalltalkMentorNode
+		label: 'Class heuristics'
+		kind: #classHeuristics
+		payload: aClass
+		childrenBlock: [ self heuristicRootNodesFor: aClass ]
+		model: self! !
 
 !SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 9/Sep/2026, 6:54:37 pm (UTC)'!
 detailSelectorsByKind
@@ -3691,11 +3744,11 @@ methodReviewNodesFor: aClassSelectorAssociation
 	nodes add: (self llmReviewNodeFor: aClassSelectorAssociation).
 	^nodes! !
 
-!SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 9/Sep/2026, 6:39:28 pm (UTC)'!
+!SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 methodsSideNodeFor: aClassOrMetaclass label: aLabel
 
 	^SmalltalkMentorNode
-		label: aLabel, ' (', aClassOrMetaclass selectors size printString, ')'
+		label: aLabel
 		kind: #side
 		payload: aClassOrMetaclass
 		children: (self categoryNodesFor: aClassOrMetaclass)
@@ -3715,6 +3768,14 @@ nodeSelected: aNode
 rootNodes
 
 	^treeRoots ifNil: [ treeRoots := self buildRootNodes ]! !
+
+!SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+rootNodesFor: aClass
+
+	^OrderedCollection
+		with: (self classHeuristicsNodeFor: aClass)
+		with: (self methodsSideNodeFor: aClass label: 'Instance methods')
+		with: (self methodsSideNodeFor: aClass class label: 'Class methods')! !
 
 !SmalltalkMentorReview methodsFor: 'tree' stamp: 'HAW 9/Sep/2026, 2:01:44 am (UTC)'!
 selectedIndex
@@ -3895,13 +3956,14 @@ browseFinding: aFinding
 		^aFinding editTarget key openClassBrowser ].
 	^self browseTarget! !
 
-!SmalltalkMentorReview methodsFor: 'menu actions' stamp: 'HAW 9/Sep/2026, 6:23:22 pm (UTC)'!
+!SmalltalkMentorReview methodsFor: 'menu actions' stamp: 'HAW 30/Dec/2026, 11:19:40 pm (UTC)'!
 browseNode: aNode
 
-	aNode kind = #method ifTrue: [ ^aNode payload openMethodBrowser ].
-	aNode kind = #methodRoot ifTrue: [ ^aNode payload openMethodBrowser ].
+	(#(#method #methodRoot) includes: aNode kind) ifTrue: [
+		^aNode payload openMethodBrowser ].
+	(#(#classTop #classHeuristics) includes: aNode kind) ifTrue: [
+		^aNode payload openClassBrowser ].
 	aNode kind = #finding ifTrue: [ ^self browseFinding: aNode payload ].
-	aNode kind = #classTop ifTrue: [ ^aNode payload openClassBrowser ].
 	^self browseTarget! !
 
 !SmalltalkMentorReview methodsFor: 'menu actions' stamp: 'HAW 9/Sep/2026, 2:54:39 pm (UTC)'!
@@ -3925,14 +3987,15 @@ changeProvider
 		mentor provider: windowProvider.
 		self updateProviderButtons ]! !
 
-!SmalltalkMentorReview methodsFor: 'menu actions' stamp: 'HAW 9/Sep/2026, 2:01:44 am (UTC)'!
+!SmalltalkMentorReview methodsFor: 'menu actions' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 runAgainNode: aNode
 
 	aNode kind = #method ifTrue: [
 		methodReviewCache removeKey: aNode payload ifAbsent: [ ].
 		^self showMethodReview: aNode payload ].
 	treeRoots := nil.
-	self changed: #rootNodes! !
+	self changed: #rootNodes.
+	self restartHeuristicsRun! !
 
 !SmalltalkMentorReview methodsFor: 'menu actions' stamp: 'HAW 9/Sep/2026, 6:58:42 am (UTC)'!
 updateProviderButtons
@@ -3943,7 +4006,7 @@ updateProviderButtons
 	providerButton ifNotNil: [ providerButton label: 'LLM: ', provider printString ].
 	effortButton ifNotNil: [ effortButton label: provider effortButtonLabel ]! !
 
-!SmalltalkMentorReview methodsFor: 'ui' stamp: 'HAW 9/Sep/2026, 2:24:56 am (UTC)'!
+!SmalltalkMentorReview methodsFor: 'ui' stamp: 'HAW 30/Dec/2026, 11:19:40 pm (UTC)'!
 newLeftColumn
 
 	| leftColumn |
@@ -3953,9 +4016,11 @@ newLeftColumn
 		listGetter: #rootNodes
 		indexGetter: #selectedIndex
 		indexSetter: #selectedIndex:.
+	progressBar := ProgressBarMorph new.
 	leftColumn := LinearLayoutMorph newColumn.
 	leftColumn
 		addMorph: treeMorph proportionalHeight: 1.0;
+		addMorph: progressBar fixedHeight: 12;
 		addMorph: self newProviderRow fixedHeight: 30.
 	^leftColumn! !
 
@@ -3990,14 +4055,15 @@ newProviderRow
 		addMorph: effortButton proportionalWidth: 0.4.
 	^providerRow! !
 
-!SmalltalkMentorReview methodsFor: 'ui' stamp: 'HAW 10/Sep/2026, 4:30:06 pm (UTC)'!
+!SmalltalkMentorReview methodsFor: 'ui' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 openWindow
 
 	window := SmalltalkMentorReviewWindow for: self.
 	window setLabel: 'Smalltalk Mentor - ', self windowLabel.
 	window layoutMorph addMorph: self newMainRow proportionalHeight: 1.0.
 	window openInWorld.
-	self startObservingChanges! !
+	self startObservingChanges.
+	self startHeuristicsRun! !
 
 !SmalltalkMentorReview methodsFor: 'ui' stamp: 'HAW 9/Sep/2026, 2:01:44 am (UTC)'!
 start
@@ -4109,12 +4175,13 @@ methodRemoved: aMethod selector: aSelector inProtocol: aCategory class: aClassOr
 
 	self noteAdditionOrRemovalOf: aClassOrMetaclass -> aSelector! !
 
-!SmalltalkMentorReview methodsFor: 'system changes' stamp: 'HAW 10/Sep/2026, 4:30:24 pm (UTC)'!
+!SmalltalkMentorReview methodsFor: 'system changes' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 noteAdditionOrRemovalOf: aClassSelectorAssociation
 
 	(self reviews: aClassSelectorAssociation) ifFalse: [ ^self ].
 	treeRoots := nil.
-	self refreshTree! !
+	self refreshTree.
+	self restartHeuristicsRun! !
 
 !SmalltalkMentorReview methodsFor: 'system changes' stamp: 'HAW 10/Sep/2026, 4:30:21 pm (UTC)'!
 noteChangeOf: aClassSelectorAssociation
@@ -4158,6 +4225,44 @@ stopObservingChanges
 
 	SystemChangeNotifier uniqueInstance removeActionsWithReceiver: self! !
 
+!SmalltalkMentorReview methodsFor: 'heuristics run' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+nodesWaitingForHeuristics
+
+	^self rootNodes
+		inject: OrderedCollection new
+		into: [ :waitingNodes :each |
+			waitingNodes addAll: each nodesWaitingForHeuristics; yourself ]! !
+
+!SmalltalkMentorReview methodsFor: 'heuristics run' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+noteHeuristicsProgress
+
+	UISupervisor whenUIinSafeState: [ self showHeuristicsProgress ]! !
+
+!SmalltalkMentorReview methodsFor: 'heuristics run' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+restartHeuristicsRun
+
+	heuristicsRun ifNotNil: [ self startHeuristicsRun ]! !
+
+!SmalltalkMentorReview methodsFor: 'heuristics run' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+showHeuristicsProgress
+
+	treeMorph ifNil: [ ^self ].
+	progressBar progressValue: heuristicsRun progress.
+	treeMorph refreshLabels! !
+
+!SmalltalkMentorReview methodsFor: 'heuristics run' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+startHeuristicsRun
+
+	self stopHeuristicsRun.
+	heuristicsRun := SmalltalkMentorHeuristicsRun on: self.
+	heuristicsRun start.
+	self showHeuristicsProgress! !
+
+!SmalltalkMentorReview methodsFor: 'heuristics run' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+stopHeuristicsRun
+
+	heuristicsRun ifNotNil: [ heuristicsRun stop ]! !
+
 !SmalltalkMentorClassCategoryReview methodsFor: 'initialization' stamp: 'HAW 18/Aug/2026, 6:56:14 pm (UTC)'!
 initializeSystemCategory: aString mentor: aMentor
 
@@ -4165,14 +4270,12 @@ initializeSystemCategory: aString mentor: aMentor
 	mentor := aMentor.
 	methodReviewCache := Dictionary new! !
 
-!SmalltalkMentorClassCategoryReview methodsFor: 'private' stamp: 'HAW 9/Sep/2026, 2:01:43 am (UTC)'!
+!SmalltalkMentorClassCategoryReview methodsFor: 'private' stamp: 'HAW 31/Dec/2026, 12:51:28 am (UTC)'!
 classesInCategory
 
-	^((SystemOrganization listAtCategoryNamed: systemCategory)
-		collect: [ :nameSym | Smalltalk at: nameSym ifAbsent: [ nil ] ])
-		select: [ :each | each isBehavior ]! !
+	^SystemOrganization allClassesAt: systemCategory! !
 
-!SmalltalkMentorClassCategoryReview methodsFor: 'tree' stamp: 'HAW 9/Sep/2026, 2:43:33 am (UTC)'!
+!SmalltalkMentorClassCategoryReview methodsFor: 'tree' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 buildRootNodes
 
 	| sortedClasses |
@@ -4184,7 +4287,7 @@ buildRootNodes
 			label: eachClass name
 			kind: #classTop
 			payload: eachClass
-			childrenBlock: [ self rootNodesFor: eachClass ]
+			children: (self rootNodesFor: eachClass)
 			model: self ]) asOrderedCollection! !
 
 !SmalltalkMentorClassCategoryReview methodsFor: 'ui' stamp: 'HAW 18/Aug/2026, 6:56:14 pm (UTC)'!
@@ -4391,36 +4494,46 @@ kind
 
 	^kind! !
 
+!SmalltalkMentorNode methodsFor: 'accessing' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
+label
+
+	^label! !
+
 !SmalltalkMentorNode methodsFor: 'accessing' stamp: 'HAW 9/Sep/2026, 2:01:45 am (UTC)'!
 payload
 
 	^item! !
 
-!SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 18/Aug/2026, 6:56:14 pm (UTC)'!
+!SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 asString
 
-	^label! !
+	^self showsFailedHeuristicsTotal
+		ifTrue: [ label, ' (', self failedHeuristicsTotalDescription, ')' ]
+		ifFalse: [ label ]! !
 
-!SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 10/Sep/2026, 4:29:33 pm (UTC)'!
+!SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 contents
 
-	^childNodes ifNil: [ childNodes := self computeChildren ]! !
+	"The second ifNil: keeps the nodes of a refresh done while the heuristics run was computing this node in the background"
 
-!SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 10/Sep/2026, 4:29:38 pm (UTC)'!
+	^childNodes ifNil: [ | computedNodes |
+		computedNodes := self computeChildren.
+		childNodes ifNil: [ childNodes := computedNodes ] ]! !
+
+!SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 hasContents
 
-	(childrenSource isKindOf: BlockClosure) ifTrue: [ ^true ].
-	^childrenSource notEmpty! !
+	^self isWaitingForHeuristics not and: [ self contents notEmpty ]! !
 
 !SmalltalkMentorNode methodsFor: 'tree wrapper' stamp: 'HAW 9/Sep/2026, 2:01:45 am (UTC)'!
 sendSettingMessageTo: aModel
 
 	aModel nodeSelected: self! !
 
-!SmalltalkMentorNode methodsFor: 'refreshing' stamp: 'HAW 10/Sep/2026, 4:29:42 pm (UTC)'!
+!SmalltalkMentorNode methodsFor: 'refreshing' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
 refreshChildren
 
-	childNodes := nil! !
+	childNodes := self computeChildren! !
 
 !SmalltalkMentorNode methodsFor: 'refreshing' stamp: 'HAW 10/Sep/2026, 4:29:44 pm (UTC)'!
 refreshMethodNodesOf: aClassSelectorAssociation
@@ -4429,6 +4542,46 @@ refreshMethodNodesOf: aClassSelectorAssociation
 		^self refreshChildren ].
 	(childNodes ifNil: [ #() ]) do: [ :each |
 		each refreshMethodNodesOf: aClassSelectorAssociation ]! !
+
+!SmalltalkMentorNode methodsFor: 'failed heuristics' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+failedHeuristicsTotal
+
+	(#(#failedHeuristic #finding) includes: kind) ifTrue: [ ^1 ].
+	^self contents
+		sum: [ :each | each failedHeuristicsTotal ]
+		ifEmpty: [ 0 ]! !
+
+!SmalltalkMentorNode methodsFor: 'failed heuristics' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+failedHeuristicsTotalDescription
+
+	^self hasPendingHeuristics
+		ifTrue: [ '?' ]
+		ifFalse: [ self failedHeuristicsTotal printString ]! !
+
+!SmalltalkMentorNode methodsFor: 'failed heuristics' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+hasPendingHeuristics
+
+	^self isWaitingForHeuristics
+		or: [ self contents anySatisfy: [ :each | each hasPendingHeuristics ] ]! !
+
+!SmalltalkMentorNode methodsFor: 'failed heuristics' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+isWaitingForHeuristics
+
+	^childNodes isNil and: [ childrenSource isBlock ]! !
+
+!SmalltalkMentorNode methodsFor: 'failed heuristics' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+nodesWaitingForHeuristics
+
+	self isWaitingForHeuristics ifTrue: [ ^OrderedCollection with: self ].
+	^self contents
+		inject: OrderedCollection new
+		into: [ :waitingNodes :each |
+			waitingNodes addAll: each nodesWaitingForHeuristics; yourself ]! !
+
+!SmalltalkMentorNode methodsFor: 'failed heuristics' stamp: 'HAW 30/Dec/2026, 11:17:10 pm (UTC)'!
+showsFailedHeuristicsTotal
+
+	^#(#classTop #classHeuristics #side #category #methodRoot) includes: kind! !
 
 !SmalltalkMentorNode class methodsFor: 'instance creation' stamp: 'HAW 9/Sep/2026, 2:45:40 am (UTC)'!
 label: aLabel kind: aKind payload: aPayload children: aChildrenCollection model: aModel
@@ -4610,11 +4763,12 @@ isBuiltOnNewInstance
 
 	^self isSendOfNewToSelf or: [ self receiver isBuiltOnNewInstance ]! !
 
-!MessageNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 9/Sep/2026, 6:56:51 pm (UTC)'!
+!MessageNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 isComparisonWithNil
 
-	^(self isSendOfAnyOf: #(= == ~= ~~))
-		and: [ self receiver isNilLiteral or: [ self arguments first isNilLiteral ] ]! !
+	^(self isSendOfAnyOf: #(= == ~= ~~)) and: [
+		self receiverOrCascadeReceiver isNilLiteral
+			or: [ self arguments first isNilLiteral ] ]! !
 
 !MessageNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 9/Sep/2026, 3:08:22 am (UTC)'!
 isExceptionExpectationWithBlock

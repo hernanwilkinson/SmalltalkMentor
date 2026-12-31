@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 5:42:51 pm'!
-'Description Review classes whose selectors are UnicodeSymbols'!
+'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 9:56:43 pm'!
+'Description Run the fixed heuristics in the background and show failed totals in the review trees'!
 !provides: 'SmalltalkMentorTests' '1.33.0'!
 !requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
@@ -48,6 +48,11 @@ tearDown
 	fixtures reverse do: [ :eachFixtureClass | eachFixtureClass removeFromSystem ].
 	fixtures := OrderedCollection new! !
 
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'support' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+labelsOf: nodes
+
+	^(nodes collect: [ :each | each asString ]) asArray! !
+
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'support' stamp: 'HAW 9/Sep/2026, 2:33:48 am (UTC)'!
 newFixture
 
@@ -89,6 +94,45 @@ newTestCaseFixture
 
 	^self newFixtureClassNamed: #SMMentorSampleTest superclass: TestCase! !
 
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'support' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+reviewOf: aClass
+
+	^SmalltalkMentorClassReview on: aClass mentor: SmalltalkMentor new! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'support' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+runHeuristicsOf: aReview
+
+	(SmalltalkMentorHeuristicsRun on: aReview) value! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testCategoryNodeLabelShowsTheFailedHeuristicsTotalOfItsMethods
+
+	| classToVerify classReview |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classToVerify compile: 'isNothing ^self == nil' classified: 'comparing'.
+	classToVerify compile: 'answer ^42' classified: 'accessing'.
+	classReview := self reviewOf: classToVerify.
+	self runHeuristicsOf: classReview.
+	self
+		assert: (self labelsOf: classReview rootNodes second contents)
+		equals: #('accessing (0)' 'comparing (3)')! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testCategoryShowsAQuestionMarkWhileAnyOfItsMethodsIsWaiting
+
+	| classToVerify classReview categoryNode |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classToVerify compile: 'isNothing ^self == nil' classified: 'comparing'.
+	classReview := self reviewOf: classToVerify.
+	categoryNode := classReview rootNodes second contents first.
+	categoryNode contents first contents.
+	self assert: categoryNode contents first asString equals: 'isNothing (2)'.
+	self assert: categoryNode asString equals: 'comparing (?)'! !
+
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 6:40:12 pm (UTC)'!
 testCategorySummaryListsTheMethodsWithErrorsAndTheirHeuristics
 
@@ -101,6 +145,51 @@ testCategorySummaryListsTheMethodsWithErrorsAndTheirHeuristics
 	self assert: (summary includesSubString: 'sameAs:').
 	self assert: (summary includesSubString: 'Prefer = over ==').
 	self deny: (summary includesSubString: 'answer')! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 31/Dec/2026, 12:51:22 am (UTC)'!
+testClassCategoryReviewOfARootCategoryIncludesTheClassesOfItsSubcategories
+
+	| subcategoryFixture categoryReview |
+
+	self newFixture.
+	subcategoryFixture := self
+		newFixtureClassNamed: #SMMentorSubcategoryFixture
+		superclass: Object.
+	subcategoryFixture category: 'SMMentorFixtures-Subcategory'.
+	categoryReview := SmalltalkMentorClassCategoryReview
+		on: 'SMMentorFixtures'
+		mentor: SmalltalkMentor new.
+	self
+		assert: (self labelsOf: categoryReview rootNodes)
+		equals: #('SMMentorFixture (?)' 'SMMentorSubcategoryFixture (?)')! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testClassCategoryReviewShowsTheTotalOfEachClass
+
+	| classToVerify categoryReview classNode |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	categoryReview := SmalltalkMentorClassCategoryReview
+		on: classToVerify category
+		mentor: SmalltalkMentor new.
+	classNode := categoryReview rootNodes first.
+	self assert: classNode asString equals: 'SMMentorFixture (?)'.
+	self runHeuristicsOf: categoryReview.
+	self
+		assert: classNode asString
+		equals: 'SMMentorFixture (', classNode failedHeuristicsTotal printString, ')'.
+	self assert: classNode failedHeuristicsTotal > 0! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testClassHeuristicsNodeListsAllHeuristicsPassedWhenNoneFails
+
+	| classHeuristicsNode |
+
+	classHeuristicsNode := (self reviewOf: SmalltalkMentorFinding) rootNodes first.
+	self assert: classHeuristicsNode kind equals: #classHeuristics.
+	self assert: (self labelsOf: classHeuristicsNode contents) equals: #('All heuristics passed').
+	self assert: classHeuristicsNode asString equals: 'Class heuristics (0)'! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 1:50:04 pm (UTC)'!
 testClassMustBeReferenced
@@ -143,7 +232,7 @@ testClassNamedWithAWordThatOnlyStartsLikeAbstractIsNotFlagged
 
 	self assert: (NoHierarchyWordInClassNameHeuristic for: classToVerify) value isEmpty! !
 
-!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 6:56:07 pm (UTC)'!
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 testClassReviewListsEachMethodWithItsFailedHeuristicsThenTheLLMReview
 
 	| classToVerify instanceMethodsNode methodNode children |
@@ -154,21 +243,20 @@ testClassReviewListsEachMethodWithItsFailedHeuristicsThenTheLLMReview
 		detect: [ :each | each kind = #side ].
 	methodNode := instanceMethodsNode contents first contents first.
 	self assert: methodNode kind equals: #methodRoot.
-	self assert: methodNode asString equals: 'sameAs:'.
+	self assert: methodNode label equals: 'sameAs:'.
 	children := methodNode contents.
 	self assert: children first kind equals: #failedHeuristic.
 	self assert: (children first asString includesSubString: 'Prefer = over ==').
 	self assert: children last kind equals: #method! !
 
-!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 2:34:50 am (UTC)'!
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
 testClassReviewListsOnlyFailingHeuristics
 
-	| classToVerify roots heuristicRoots |
+	| classToVerify heuristicRoots |
 
 	classToVerify := self newFixtureWithInstanceVariableNames: 'unusedInstanceVariable'.
-	roots := review rootNodesFor: classToVerify.
-	heuristicRoots := roots select: [ :eachRoot | eachRoot kind = #heuristicRoot ].
-	self assert: heuristicRoots notEmpty.
+	heuristicRoots := (self reviewOf: classToVerify) rootNodes first contents.
+	self assert: (heuristicRoots allSatisfy: [ :eachRoot | eachRoot kind = #heuristicRoot ]).
 	self deny: (heuristicRoots anySatisfy: [ :eachRoot |
 		eachRoot asString includesSubString: '(0)' ]).
 	self assert: (heuristicRoots anySatisfy: [ :eachRoot |
@@ -215,6 +303,46 @@ testClassVariableMustBeReadAndWritten
 	self assert: (findings anySatisfy: [ :finding |
 		finding editKind = #variable
 			and: [ finding editTarget value = 'UnusedClassVariable' ] ])! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testHeuristicsRunProgressGoesFromZeroToOne
+
+	| classToVerify heuristicsRun |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	heuristicsRun := SmalltalkMentorHeuristicsRun on: (self reviewOf: classToVerify).
+	self assert: heuristicsRun progress equals: 0.
+	heuristicsRun value.
+	self assert: heuristicsRun progress equals: 1! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testHeuristicsRunShowsTheTotalOfEveryNode
+
+	| classToVerify classReview rootLabels |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classReview := self reviewOf: classToVerify.
+	self runHeuristicsOf: classReview.
+	rootLabels := self labelsOf: classReview rootNodes.
+	self assert: rootLabels size equals: 3.
+	self deny: (rootLabels first includesSubString: '?').
+	self assert: rootLabels second equals: 'Instance methods (1)'.
+	self assert: rootLabels third equals: 'Class methods (0)'! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testHeuristicsRunWithNothingToRunIsComplete
+
+	| classToVerify methodReview |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	methodReview := SmalltalkMentorMethodReview
+		on: classToVerify
+		selector: #sameAs:
+		mentor: SmalltalkMentor new.
+	self assert: (SmalltalkMentorHeuristicsRun on: methodReview) progress equals: 1! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 10/Sep/2026, 4:55:11 pm (UTC)'!
 testHighlightingIsDisabledWhileTheSourceBeingEditedDiffersFromTheMethod
@@ -282,7 +410,7 @@ testMethodCategoryMustNotBeEmpty
 	self assert: (findings anySatisfy: [ :finding |
 		finding title includesSubString: 'unused protocol' ])! !
 
-!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 6:56:03 pm (UTC)'!
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:30:51 pm (UTC)'!
 testMethodCategoryReviewListsEachMethodWithItsFailedHeuristicsThenTheLLMReview
 
 	| classToVerify roots methodNode children |
@@ -295,7 +423,7 @@ testMethodCategoryReviewListsEachMethodWithItsFailedHeuristicsThenTheLLMReview
 		mentor: SmalltalkMentor new) buildRootNodes.
 	self assert: roots size equals: 1.
 	methodNode := roots first.
-	self assert: methodNode asString equals: 'sameAs:'.
+	self assert: methodNode label equals: 'sameAs:'.
 	self assert: methodNode kind equals: #methodRoot.
 	children := methodNode contents.
 	self assert: children size equals: 2.
@@ -324,6 +452,24 @@ testMethodMustHaveSenders
 	findings := (MethodsHaveSendersHeuristic for: classToVerify) value.
 	self assert: (findings anySatisfy: [ :finding |
 		finding editTarget value asString = 'orphanMethodXyz' ])! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testMethodNodeLabelShowsItsFailedHeuristicsTotal
+
+	| classToVerify categoryReview |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classToVerify compile: 'isNothing ^self == nil' classified: 'comparing'.
+	classToVerify compile: 'answer ^42' classified: 'comparing'.
+	categoryReview := SmalltalkMentorMethodCategoryReview
+		on: 'comparing'
+		of: classToVerify
+		mentor: SmalltalkMentor new.
+	self runHeuristicsOf: categoryReview.
+	self
+		assert: (self labelsOf: categoryReview rootNodes)
+		equals: #('answer (0)' 'isNothing (2)' 'sameAs: (1)')! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 2:34:24 am (UTC)'!
 testMethodReviewListsAllHeuristicsPassedWhenNoneFails
@@ -428,6 +574,68 @@ testNameRepeatingClassNameWordIsFlagged
 	self deny: (findings anySatisfy: [ :finding |
 		finding title includesSubString: '>>balance' ])! !
 
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:29:49 pm (UTC)'!
+testNodeKeepsItsLabelWhenItsFailedHeuristicsTotalChanges
+
+	| classToVerify classReview methodNode |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classReview := SmalltalkMentorClassReview on: classToVerify mentor: SmalltalkMentor new.
+	methodNode := (classReview rootNodes detect: [ :each | each kind = #side ])
+		contents first contents first.
+	self assert: methodNode label equals: 'sameAs:'.
+	classToVerify compile: 'sameAs: anObject ^self = anObject' classified: 'comparing'.
+	classReview noteChangeOf: classToVerify -> #sameAs:.
+	self assert: methodNode label equals: 'sameAs:'! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testNodeLabelsShowTheNewTotalWhenAMethodChanges
+
+	| classToVerify classReview instanceMethodsNode |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classReview := self reviewOf: classToVerify.
+	self runHeuristicsOf: classReview.
+	instanceMethodsNode := classReview rootNodes second.
+	self assert: instanceMethodsNode asString equals: 'Instance methods (1)'.
+	classToVerify compile: 'sameAs: anObject ^self = anObject' classified: 'comparing'.
+	classReview noteChangeOf: classToVerify -> #sameAs:.
+	self assert: instanceMethodsNode asString equals: 'Instance methods (0)'.
+	self assert: instanceMethodsNode contents first asString equals: 'comparing (0)'.
+	self
+		assert: instanceMethodsNode contents first contents first asString
+		equals: 'sameAs: (0)'! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testNodeWaitingForItsHeuristicsCanNotBeExpanded
+
+	| classToVerify classReview methodNode |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classReview := self reviewOf: classToVerify.
+	methodNode := classReview rootNodes second contents first contents first.
+	self deny: methodNode hasContents.
+	self runHeuristicsOf: classReview.
+	self assert: methodNode hasContents! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testNodesShowAQuestionMarkUntilTheirHeuristicsRun
+
+	| classToVerify classReview categoryNode |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classReview := self reviewOf: classToVerify.
+	self
+		assert: (self labelsOf: classReview rootNodes)
+		equals: #('Class heuristics (?)' 'Instance methods (?)' 'Class methods (0)').
+	categoryNode := classReview rootNodes second contents first.
+	self assert: categoryNode asString equals: 'comparing (?)'.
+	self assert: categoryNode contents first asString equals: 'sameAs: (?)'! !
+
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 1:50:04 pm (UTC)'!
 testOverridesDoNotRepeatTheClassName
 
@@ -511,6 +719,20 @@ testSharedLeafSubclassProtocolMustBeInRoot
 	findings := (SharedLeafSubclassProtocolHeuristic for: rootClass) value.
 	self deny: (findings anySatisfy: [ :finding |
 		finding title includesSubString: 'sharedOperation' ])! !
+
+!SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 11:15:53 pm (UTC)'!
+testSideNodeLabelShowsTheFailedHeuristicsTotalOfItsCategories
+
+	| classToVerify classReview |
+
+	classToVerify := self newFixture.
+	classToVerify compile: 'sameAs: anObject ^self == anObject' classified: 'comparing'.
+	classToVerify compile: 'isNothing ^self == nil' classified: 'testing'.
+	classReview := self reviewOf: classToVerify.
+	self runHeuristicsOf: classReview.
+	self
+		assert: (self labelsOf: classReview rootNodes allButFirst)
+		equals: #('Instance methods (3)' 'Class methods (0)')! !
 
 !SmalltalkMentorFixedHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 6:40:15 pm (UTC)'!
 testSideSummaryGroupsTheMethodsWithErrorsByCategory
@@ -1258,6 +1480,15 @@ testBooleanOperatorsAreHighlighted
 		assert: (self failureSourcesOf: AndOrOverBooleanOperatorsHeuristic in: 'check ^(value > 1) & (value < 5)')
 		equals: #('(value > 1) & (value < 5)')! !
 
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:29:33 pm (UTC)'!
+testCascadedEmptyTestIsHighlighted
+
+	self
+		assert: (self
+			failureSourcesOf: ConditionalOnEmptyTestHeuristic
+			in: 'first ^value isEmpty ifTrue: [ 0 ]; yourself')
+		equals: #('value isEmpty')! !
+
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 8/Sep/2026, 11:23:12 pm (UTC)'!
 testComparisonWithTrueIsFlagged
 
@@ -1278,12 +1509,28 @@ testComparisonsWithNilAreHighlighted
 		assert: (self failureSourcesOf: ComparisonWithNilHeuristic in: 'isUnset ^value = nil or: [ nil ~~ other ]')
 		equals: #('value = nil' 'nil ~~ other')! !
 
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:29:33 pm (UTC)'!
+testEmptyTestInACascadedConditionalIsFlagged
+
+	self
+		assert: ConditionalOnEmptyTestHeuristic
+		flags: 'first ^value isEmpty ifTrue: [ 0 ]; yourself'.
+	self
+		deny: ConditionalOnEmptyTestHeuristic
+		flags: 'first ^value ifEmpty: [ 0 ]; yourself'! !
+
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 7:25:20 pm (UTC)'!
 testEmptyTestsInConditionalsAreHighlighted
 
 	self
 		assert: (self failureSourcesOf: ConditionalOnEmptyTestHeuristic in: 'check value isEmpty ifTrue: [ ^0 ]. ^value notEmpty ifTrue: [ 1 ] ifFalse: [ 2 ]')
 		equals: #('value isEmpty' 'value notEmpty')! !
+
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:29:33 pm (UTC)'!
+testEqualNilInACascadeIsFlagged
+
+	self assert: ComparisonWithNilHeuristic flags: 'hasNoOwner ^value = nil; yourself'.
+	self deny: ComparisonWithNilHeuristic flags: 'hasNoOwner ^value = other; yourself'! !
 
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 8/Sep/2026, 11:43:53 pm (UTC)'!
 testEqualNilIsFlagged
@@ -1445,6 +1692,16 @@ testNilPreconditionIsHighlighted
 		assert: (self failureSourcesOf: NoNilPreconditionHeuristic inClassSide: 'withValue: aValue self assert: aValue notNil. ^self new')
 		equals: #('aValue notNil')! !
 
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:29:33 pm (UTC)'!
+testNilTestInACascadedConditionalIsFlagged
+
+	self
+		assert: ConditionalOnNilTestHeuristic
+		flags: 'first ^value isNil ifTrue: [ 0 ]; yourself'.
+	self
+		deny: ConditionalOnNilTestHeuristic
+		flags: 'first ^value ifNil: [ 0 ]; yourself'! !
+
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 7:25:23 pm (UTC)'!
 testNilTestsInConditionalsAreHighlighted
 
@@ -1488,6 +1745,12 @@ testSetterOfAnInheritedInstanceVariableIsFlagged
 	self assert: (AvoidSettersHeuristic
 		flags: 'value: aValue value := aValue'
 		compiledIn: self fixtureSubclass)! !
+
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 30/Dec/2026, 10:29:33 pm (UTC)'!
+testSizeEqualZeroInACascadeIsFlagged
+
+	self assert: SizeComparedWithZeroHeuristic flags: 'hasNoElements ^value size = 0; yourself'.
+	self deny: SizeComparedWithZeroHeuristic flags: 'hasNoElements ^value isEmpty; yourself'! !
 
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 8/Sep/2026, 11:43:55 pm (UTC)'!
 testSizeEqualZeroIsFlagged
