@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 10:46:40 pm'!
-'Description Do not flag the default method category as empty'!
+'From Cuis7.11 [latest update: #8442] on 1 January 2027 at 7:52:58 pm'!
+'Description Accept == with self when defining ='!
 !provides: 'SmalltalkMentor' '1.65.0'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
 !requires: 'OSProcess' '1.36.0' '1.*.*'!
@@ -2116,10 +2116,17 @@ name
 
 	^'Prefer = over =='! !
 
-!EqualityOverIdentityHeuristic methodsFor: 'evaluating' stamp: 'HAW 9/Sep/2026, 7:44:23 pm (UTC)'!
+!EqualityOverIdentityHeuristic methodsFor: 'evaluating' stamp: 'HAW 1/Jan/2027, 10:26:08 pm (UTC)'!
 findFailingNodes
 
-	^self messageNodes select: [ :each | each isSendOfAnyOf: #(== ~~) ]! !
+	^self messageNodes select: [ :each |
+		(each isSendOfAnyOf: #(== ~~))
+			and: [ (self isSelfCheckWhenDefiningEqual: each) not ] ]! !
+
+!EqualityOverIdentityHeuristic methodsFor: 'private' stamp: 'HAW 1/Jan/2027, 10:26:08 pm (UTC)'!
+isSelfCheckWhenDefiningEqual: aMessageNode
+
+	^self selector = #= and: [ aMessageNode isIdentityComparisonWithSelf ]! !
 
 !ExceptionBlockSingleSendHeuristic methodsFor: 'accessing' stamp: 'HAW 8/Sep/2026, 11:15:50 pm (UTC)'!
 description
@@ -4776,6 +4783,13 @@ isExceptionExpectationWithBlock
 
 	^(self selectorSymbol beginsWith: 'should:raise:')
 		and: [ self arguments first isKindOf: BlockNode ]! !
+
+!MessageNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 1/Jan/2027, 10:26:08 pm (UTC)'!
+isIdentityComparisonWithSelf
+
+	^(self isSendOfAnyOf: #(==)) and: [
+		self receiverOrCascadeReceiver isSelfPseudoVariable
+			or: [ self arguments first isSelfPseudoVariable ] ]! !
 
 !MessageNode methodsFor: '*SmalltalkMentor' stamp: 'HAW 8/Sep/2026, 11:38:18 pm (UTC)'!
 isInitializeSentToNewInstance

@@ -148,7 +148,7 @@ All of these are checked by Smalltalk code in the image, instantly and without a
 | ifTrue:ifFalse: over ifFalse:ifTrue: | Conditionals are written in the `ifTrue:ifFalse:` order. |
 | and:/or: over & and \| | `and:` and `or:` short-circuit; `&` and `\|` do not. |
 | No comparison with true or false | `object ifTrue:`, not `object = true ifTrue:`. |
-| Prefer = over == | `==` only when it must be the same object. |
+| Prefer = over == | `==` only when it must be the same object. `self == anObject` is accepted inside `=`. |
 | ifEmpty: over isEmpty ifTrue: | `ifEmpty:` and `ifNotEmpty:` instead of testing `isEmpty` in a conditional. |
 | isNil over = nil | `isNil` and `notNil` instead of comparing with `nil`. |
 | ifNil: over isNil ifTrue: | `ifNil:` and `ifNotNil:` instead of testing `isNil` in a conditional. |

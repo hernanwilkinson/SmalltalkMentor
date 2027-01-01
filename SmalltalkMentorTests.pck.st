@@ -1,5 +1,5 @@
-'From Cuis7.11 [latest update: #8442] on 30 December 2026 at 10:46:42 pm'!
-'Description Do not flag the default method category as empty'!
+'From Cuis7.11 [latest update: #8442] on 1 January 2027 at 7:52:59 pm'!
+'Description Accept == with self when defining ='!
 !provides: 'SmalltalkMentorTests' '1.33.0'!
 !requires: 'SmalltalkMentor' '0.0.0' '*.*.*'!
 SystemOrganization addCategory: #SmalltalkMentorTests!
@@ -1626,6 +1626,29 @@ testIdentityComparisonIsFlagged
 	self deny: EqualityOverIdentityHeuristic flags: 'name ^value ifNil: [ 0 ]'.
 	self deny: EqualityOverIdentityHeuristic flags: 'comparisons ^#(== ~~)'! !
 
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 1/Jan/2027, 10:25:44 pm (UTC)'!
+testIdentityComparisonWithSelfIsAllowedWhenDefiningEqual
+
+	self
+		deny: EqualityOverIdentityHeuristic
+		flags: '= anObject ^self == anObject or: [ value = anObject value ]'.
+	self
+		deny: EqualityOverIdentityHeuristic
+		flags: '= anObject anObject == self ifTrue: [ ^true ]. ^value = anObject value'.
+	self
+		deny: EqualityOverIdentityHeuristic
+		flags: '= anObject ^self == anObject; yourself'! !
+
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 1/Jan/2027, 10:25:44 pm (UTC)'!
+testIdentityComparisonWithoutSelfIsFlaggedWhenDefiningEqual
+
+	self
+		assert: EqualityOverIdentityHeuristic
+		flags: '= anObject ^value == anObject value'.
+	self
+		assert: EqualityOverIdentityHeuristic
+		flags: '= anObject ^self ~~ anObject'! !
+
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 6:58:13 pm (UTC)'!
 testIdentityComparisonsAreHighlighted
 
@@ -1728,6 +1751,15 @@ testNilTestsInConditionalsAreHighlighted
 	self
 		assert: (self failureSourcesOf: ConditionalOnNilTestHeuristic in: 'check ^value isNil ifTrue: [ 0 ] ifFalse: [ value ]')
 		equals: #('value isNil')! !
+
+!SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 1/Jan/2027, 10:25:45 pm (UTC)'!
+testOnlyTheIdentityComparisonWithoutSelfIsHighlightedWhenDefiningEqual
+
+	self
+		assert: (self
+			failureSourcesOf: EqualityOverIdentityHeuristic
+			in: '= anObject ^self == anObject or: [ value == anObject value ]')
+		equals: #('value == anObject value')! !
 
 !SmalltalkMentorMethodHeuristicTest methodsFor: 'tests' stamp: 'HAW 9/Sep/2026, 3:05:07 am (UTC)'!
 testPolymorphicDefaultOverriddenInSubclassIsNotAHelper

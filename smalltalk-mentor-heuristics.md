@@ -65,7 +65,7 @@ self assertIsValidBalance: aBalance.
 - [ifTrue-ifFalse] Prefer `ifTrue:ifFalse:` over `ifFalse:ifTrue:`
 - [and-or-over-&&-||] Use `and:` and `or:` messages over `&&` and `||` because the former do short circuit
 - [redundant-ifTrue-condition] Do not use `object = true ifTrue:` but `object ifTrue:` unless object can be `nil` in witch case apply the `[avoid-nil]`rule
-- [prefer-equal-over-identity] Use `=` over `==` to compare for equality unless we really want to know it is exactly the same object
+- [prefer-equal-over-identity] Use `=` over `==` to compare for equality unless we really want to know it is exactly the same object. When defining the method `=`, using `==` with `self` as receiver or argument is fine, because it is common to start `=` checking for identity.
 - [ifEmpty-over-isEmpty-ifTrue] Prefer `ifEmpty:` over `isEmpty ifTrue:`
 - [isNil-over-equal-nil] Prefer `isNil` over `= nil ifTrue`. The same for `notNil` over `= nil ifFalse:` or `~= nil ifTrue:`
 - [ifNil-over-isNil-ifTrue] Prefer `ifNil:` over `isNil ifTrue:`. The same for `ifNil:ifNotNil:` over `isNil ifTrue: ifFalse:`.
